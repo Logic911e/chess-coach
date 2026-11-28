@@ -129,6 +129,55 @@ def _time_section(conn: psycopg.Connection, player: str) -> dict | None:
     }
 
 
+SWING_CP = 200   # two pawns: about a 70% chance to win in this app's model
+SWING_MOVES = 3  # held for this many of the player's own moves in a row
+
+
+def _swings(conn: psycopg.Connection, player: str) -> dict:
+    """Conversion and resourcefulness. A game was "winning" if the engine rated the player at
+    least +2 pawns before three of their own moves in a row, and "losing" for -2 pawns. Then the
+    result says whether the lead was converted (or the loss avoided). A game can be both, when a
+    lead was thrown away and then the position turned bad."""
+    sql = _MINE + f"""
+        , evals AS (
+            SELECT mi.game_id, mi.played_on, mi.opening, mi.time_control, mi.won, mi.drawn, mi.lost,
+                   g.pgn ~* 'Termination "[^"]*(time forfeit|on time)' AS on_time,
+                   count(*) OVER w AS n,
+                   bool_and(e.cp_best >= {SWING_CP}) OVER w AS win_run,
+                   bool_and(e.cp_best <= -{SWING_CP}) OVER w AS lose_run
+            FROM mine mi
+            JOIN games g ON g.id = mi.game_id
+            JOIN moves m ON m.game_id = mi.game_id AND m.color = mi.side
+            JOIN evaluations e ON e.move_id = m.id
+            WINDOW w AS (PARTITION BY mi.game_id ORDER BY m.ply
+                         ROWS BETWEEN {SWING_MOVES - 1} PRECEDING AND CURRENT ROW))
+        SELECT game_id, played_on, opening, time_control, won, drawn, lost, on_time,
+               coalesce(bool_or(win_run AND n = {SWING_MOVES}), false),
+               coalesce(bool_or(lose_run AND n = {SWING_MOVES}), false)
+        FROM evals GROUP BY game_id, played_on, opening, time_control, won, drawn, lost, on_time
+        ORDER BY played_on NULLS FIRST, game_id"""
+    rows = conn.execute(sql, {"p": player}).fetchall()
+
+    def tally(sel) -> dict:
+        r = [x for x in rows if sel(x)]
+        return {"games": len(r), "won": sum(x[4] for x in r), "drawn": sum(x[5] for x in r),
+                "lost": sum(x[6] for x in r),
+                "lost_on_time": sum(1 for x in r if x[6] and x[7])}
+
+    def split(flag: int) -> dict:
+        out = {"all": tally(lambda x: x[flag]), "by_class": {}}
+        for cls in sorted({time_class(x[3]) for x in rows if x[flag]}):
+            out["by_class"][cls] = tally(lambda x, c=cls: x[flag] and time_class(x[3]) == c)
+        return out
+
+    return {
+        "threshold_cp": SWING_CP, "held_moves": SWING_MOVES,
+        "winning": split(8), "losing": split(9),
+        "thrown_away": [{"game_id": x[0], "date": str(x[1]) if x[1] else None, "opening": x[2]}
+                        for x in rows if x[8] and x[6]][-10:],
+    }
+
+
 def _round(x: float | None, places: int = 4) -> float | None:
     return None if x is None else round(float(x), places)
 
@@ -205,7 +254,7 @@ def build_stats(conn: psycopg.Connection, player: str) -> dict | None:
         "player": player, "overview": overall, "time_classes": classes, "trend": trend,
         "phases": grouped("phase", PHASE_ORDER), "pieces": grouped("piece", PIECE_ORDER),
         "openings": {side: rows[:10] for side, rows in openings.items()}, "unnamed_games": unnamed,
-        "time": _time_section(conn, player),
+        "time": _time_section(conn, player), "swings": _swings(conn, player),
         "notes": {
             "compared_with": "your own average, not other players",
             "accuracy": "an estimate on this app's scale; Lichess and Chess.com figures differ",

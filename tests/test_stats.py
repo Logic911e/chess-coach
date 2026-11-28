@@ -102,3 +102,28 @@ def test_time_stats_split_moves_by_how_long_they_took(pg):
 
 def test_no_clock_times_means_no_time_section(seeded):
     assert build_stats(seeded, "Ann")["time"] is None
+
+
+def _black_game(result, termination=None, day="01"):
+    tag = f'[Termination "{termination}"]\n' if termination else ""
+    return (f'[White "Cy"]\n[Black "Ann"]\n[Result "{result}"]\n[Date "2025.05.{day}"]\n'
+            f'[TimeControl "60"]\n{tag}\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 {result}')
+
+
+def test_a_lead_held_for_three_moves_counts_and_the_result_says_if_it_was_converted(pg):
+    # Swingy rates every position at +900 for the side to move when it is Black's turn, so Ann as
+    # Black has a held lead after her third move; as White she never does.
+    for text in (_black_game("0-1"), _black_game("1-0", "Cy won on time", "03"), GAMES[0]):
+        save_game(pg, text, analyse_game(text, Swingy(), depth=1), engine_depth=1, engine_version="f")
+    sw = build_stats(pg, "Ann")["swings"]
+    assert sw["held_moves"] == 3 and sw["threshold_cp"] == 200
+    assert sw["winning"]["all"] == {"games": 2, "won": 1, "drawn": 0, "lost": 1, "lost_on_time": 1}
+    assert sw["winning"]["by_class"]["bullet"]["games"] == 2
+    assert len(sw["thrown_away"]) == 1 and sw["losing"]["all"]["games"] == 0
+
+
+def test_two_moves_are_not_enough_to_call_a_game_winning(pg):
+    short = ('[White "Cy"]\n[Black "Ann"]\n[Result "0-1"]\n[Date "2025.05.02"]\n\n'
+             '1. e4 e5 2. Nf3 Nc6 0-1')  # Ann moves only twice
+    save_game(pg, short, analyse_game(short, Swingy(), depth=1), engine_depth=1, engine_version="f")
+    assert build_stats(pg, "Ann")["swings"]["winning"]["all"]["games"] == 0

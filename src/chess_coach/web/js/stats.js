@@ -141,12 +141,42 @@ function timeSection(d) {
     tbl, per);
 }
 
+function swingCard(title, sub, t, goodWord) {
+  const n = t.games, s = resultShares({ wins: t.won, draws: t.drawn, losses: t.lost });
+  const card = el("div", { className: "tile swing" }, el("div", { className: "k", textContent: title }));
+  if (!n) { card.append(el("p", { className: "muted", textContent: "No games reached this." })); return card; }
+  const good = goodWord === "converted" ? t.won : t.won + t.drawn;
+  card.append(
+    el("div", { className: "v", textContent: `${pct(good, n)}` }),
+    el("div", { className: "s", textContent: `${good} of ${plural(n, "game")} ${sub}` }),
+    el("div", { className: "stack", role: "img", "aria-label": `${t.won} wins, ${t.drawn} draws, ${t.lost} losses` },
+      ...[["w", s.win], ["d", s.draw], ["l", s.loss]].map(([c, w]) => Object.assign(el("i", { className: c }), { style: `width:${w}%` }))),
+    el("div", { className: "stack-text", textContent: `${t.won} won · ${t.drawn} drawn · ${t.lost} lost` }));
+  if (t.lost_on_time) card.append(el("div", { className: "s", textContent: `${t.lost_on_time} of the ${t.lost} losses were on time.` }));
+  return card;
+}
+
+function swings(d) {
+  const w = d.swings;
+  if (!w || (!w.winning.all.games && !w.losing.all.games)) return null;
+  const pawns = w.threshold_cp / 100;
+  const classes = Object.keys(w.winning.by_class).filter((c) => w.winning.by_class[c].games >= 5);
+  const split = classes.length > 1 ? el("p", { className: "sub", textContent: "Winning positions by time control: " + classes.map((c) => {
+    const t = w.winning.by_class[c]; return `${c} ${t.won} of ${t.games} won`; }).join(", ") + "." }) : null;
+  return el("section", {}, el("h2", { textContent: "Converting wins and saving losses" }),
+    el("p", { className: "sub", textContent: `A game counts as winning if the engine rated you at least ${pawns} pawns ahead before ${w.held_moves} of your moves in a row, and as losing if you were that far behind. A game can be both when a lead is thrown away. This is measured from the engine's score, not from how the game ended; in fast games a lost winning position is often a flagged clock, which is counted below.` }),
+    el("div", { className: "two" },
+      swingCard("Winning positions", "were won", w.winning.all, "converted"),
+      swingCard("Losing positions", "were saved (won or drawn)", w.losing.all, "saved")),
+    ...(split ? [split] : []));
+}
+
 function render(d) {
   const root = document.getElementById("content");
   const where = bars("Where you lose points", "Average win chance lost on each of your moves, by phase of the game. Compared with your own average, not with other players. Middlegames are harder than openings for everyone, so a low number in the opening is not by itself a strength.",
     d.phases, d.overview.avg_loss, "move");
   const pieces = bars("By piece", "The same measure, by the piece you moved.", d.pieces, d.overview.avg_loss, "move");
-  root.replaceChildren(summary(d), trend(d), el("div", { className: "two" }, where, pieces), legend(), ...[timeSection(d)].filter(Boolean), openings(d),
+  root.replaceChildren(summary(d), trend(d), el("div", { className: "two" }, where, pieces), legend(), ...[swings(d), timeSection(d)].filter(Boolean), openings(d),
     el("p", { className: "foot", textContent: `Accuracy is ${d.notes.accuracy}. Everything here is compared with ${d.notes.compared_with}. ${d.unnamed_games ? `${plural(d.unnamed_games, "game")} could not be matched to an opening. ` : ""}Speed, clock use and comparison with other players need clock times and a reference population, which this version does not have.` }));
 }
 
