@@ -30,7 +30,9 @@ from chess_coach.engine_service import EngineBusy, EngineService
 from chess_coach.explainer import default_style, explain, prompt_hash
 from chess_coach.factcheck import CHECKER_VERSION
 from chess_coach.guess import score_guess
+from chess_coach.habits import build_habits
 from chess_coach.llm import LLMError, OllamaClient
+from chess_coach.plan import build_plan
 from chess_coach.stats import build_stats
 from chess_coach.store import save_explanation
 
@@ -256,8 +258,11 @@ def create_app(
             raise HTTPException(422, "player must be 1 to 100 characters")
         with connect() as conn:
             data = build_stats(conn, name)
+            if data is not None:
+                data["habits"] = build_habits(conn, name)
         if data is None:
             raise HTTPException(404, "no stored games for that player")
+        data["plan"] = build_plan(data, data["habits"])
         return data
 
     @app.get("/api/games/{game_id}")

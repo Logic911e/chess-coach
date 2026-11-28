@@ -171,12 +171,36 @@ function swings(d) {
     ...(split ? [split] : []));
 }
 
+function focus(d) {
+  const p = d.plan;
+  if (!p || !p.plan.length) return null;
+  const items = p.plan.map((f, i) => el("li", { className: "focus" },
+    el("div", { className: "focus-head" }, el("span", { className: "focus-n", textContent: String(i + 1) }),
+      el("strong", { textContent: f.title }),
+      ...(f.tentative ? [el("span", { className: "chip", textContent: "tentative: few games" })] : [])),
+    ...f.evidence.map((t) => el("p", { className: "focus-ev", textContent: t })),
+    el("p", { className: "focus-act", textContent: f.action.title }),
+    el("ul", { className: "focus-steps" }, ...f.action.steps.map((t) => el("li", { textContent: t })))));
+  return el("section", {}, el("h2", { textContent: "What to focus on" }),
+    el("p", { className: "sub", textContent: `${p.notes.ranking} Everything is compared with ${p.notes.compared_with}. The suggestions are general habits chosen by rule, not advice written for one position.` }),
+    el("ol", { className: "focus-list" }, ...items));
+}
+
+function howYouPlay(d) {
+  const p = d.plan;
+  if (!p || !p.style.length) return null;
+  return el("section", {}, el("h2", { textContent: "How you play" }),
+    el("p", { className: "sub", textContent: p.notes.style }),
+    el("ul", { className: "habits" }, ...p.style.map((l) => el("li", {}, l.text,
+      ...(l.tentative ? [el("span", { className: "few", textContent: "tentative" })] : [])))));
+}
+
 function render(d) {
   const root = document.getElementById("content");
   const where = bars("Where you lose points", "Average win chance lost on each of your moves, by phase of the game. Compared with your own average, not with other players. Middlegames are harder than openings for everyone, so a low number in the opening is not by itself a strength.",
     d.phases, d.overview.avg_loss, "move");
   const pieces = bars("By piece", "The same measure, by the piece you moved.", d.pieces, d.overview.avg_loss, "move");
-  root.replaceChildren(summary(d), trend(d), el("div", { className: "two" }, where, pieces), legend(), ...[swings(d), timeSection(d)].filter(Boolean), openings(d),
+  root.replaceChildren(summary(d), ...[focus(d)].filter(Boolean), trend(d), el("div", { className: "two" }, where, pieces), legend(), ...[swings(d), timeSection(d), howYouPlay(d)].filter(Boolean), openings(d),
     el("p", { className: "foot", textContent: `Accuracy is ${d.notes.accuracy}. Everything here is compared with ${d.notes.compared_with}. ${d.unnamed_games ? `${plural(d.unnamed_games, "game")} could not be matched to an opening. ` : ""}Speed, clock use and comparison with other players need clock times and a reference population, which this version does not have.` }));
 }
 

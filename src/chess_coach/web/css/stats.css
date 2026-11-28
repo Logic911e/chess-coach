@@ -76,3 +76,10 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .acct-error { color: var(--lv-poor); margin: 10px 0 0; }
 .swing .v { font-size: 1.8rem; font-weight: 700; margin: 4px 0 2px; }
 .swing .stack { margin-top: 10px; }
+.focus-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.focus { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.focus-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.focus-n { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: inline-grid; place-items: center; font-size: 0.85rem; font-weight: 700; }
+.focus-ev { margin: 8px 0 0; } .focus-act { margin: 10px 0 2px; font-weight: 600; }
+.focus-steps { margin: 0; padding-left: 20px; color: var(--muted); } .focus-steps li { margin: 3px 0; }
+.habits { margin: 0; padding-left: 20px; } .habits li { margin: 6px 0; }

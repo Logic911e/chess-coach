@@ -127,3 +127,15 @@ def test_two_moves_are_not_enough_to_call_a_game_winning(pg):
              '1. e4 e5 2. Nf3 Nc6 0-1')  # Ann moves only twice
     save_game(pg, short, analyse_game(short, Swingy(), depth=1), engine_depth=1, engine_version="f")
     assert build_stats(pg, "Ann")["swings"]["winning"]["all"]["games"] == 0
+
+
+def test_habits_count_swings_by_who_made_them_and_when_queens_leave(pg):
+    from chess_coach.habits import build_habits
+    for text in (_black_game("0-1"), GAMES[0]):
+        save_game(pg, text, analyse_game(text, Swingy(), depth=1), engine_depth=1, engine_version="f")
+    h = build_habits(pg, "Ann")
+    assert h["overall"]["games"] == 2 and h["overall"]["tentative"] is True
+    assert h["overall"]["median_game_moves"] in (3, 3.0)
+    assert h["overall"]["queens_stay_on"] == 1.0  # nobody traded queens in these short games
+    assert h["in_wins"]["games"] == 2 and h["in_losses"]["games"] == 0
+    assert build_habits(pg, "Nobody") is None
