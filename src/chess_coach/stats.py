@@ -129,13 +129,15 @@ def _time_section(conn: psycopg.Connection, player: str) -> dict | None:
     }
 
 
-SWING_CP = 200   # two pawns: about a 70% chance to win in this app's model
+WIN_CP = 200     # two pawns ahead counts as winning: about a 70% chance to win in this app's model
+LOSE_CP = 140    # 1.4 pawns behind counts as losing; a looser line than WIN_CP on purpose, since saving
+                 # a worse position and converting a better one are different skills
 SWING_MOVES = 3  # held for this many of the player's own moves in a row
 
 
 def _swings(conn: psycopg.Connection, player: str) -> dict:
     """Conversion and resourcefulness. A game was "winning" if the engine rated the player at
-    least +2 pawns before three of their own moves in a row, and "losing" for -2 pawns. Then the
+    least +2 pawns before three of their own moves in a row, and "losing" for -1.4 pawns. Then the
     result says whether the lead was converted (or the loss avoided). A game can be both, when a
     lead was thrown away and then the position turned bad."""
     sql = _MINE + f"""
@@ -143,8 +145,8 @@ def _swings(conn: psycopg.Connection, player: str) -> dict:
             SELECT mi.game_id, mi.played_on, mi.opening, mi.time_control, mi.won, mi.drawn, mi.lost,
                    g.pgn ~* 'Termination "[^"]*(time forfeit|on time)' AS on_time,
                    count(*) OVER w AS n,
-                   bool_and(e.cp_best >= {SWING_CP}) OVER w AS win_run,
-                   bool_and(e.cp_best <= -{SWING_CP}) OVER w AS lose_run
+                   bool_and(e.cp_best >= {WIN_CP}) OVER w AS win_run,
+                   bool_and(e.cp_best <= -{LOSE_CP}) OVER w AS lose_run
             FROM mine mi
             JOIN games g ON g.id = mi.game_id
             JOIN moves m ON m.game_id = mi.game_id AND m.color = mi.side
@@ -171,7 +173,7 @@ def _swings(conn: psycopg.Connection, player: str) -> dict:
         return out
 
     return {
-        "threshold_cp": SWING_CP, "held_moves": SWING_MOVES,
+        "winning_cp": WIN_CP, "losing_cp": LOSE_CP, "held_moves": SWING_MOVES,
         "winning": split(8), "losing": split(9),
         "thrown_away": [{"game_id": x[0], "date": str(x[1]) if x[1] else None, "opening": x[2]}
                         for x in rows if x[8] and x[6]][-10:],

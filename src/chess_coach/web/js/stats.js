@@ -162,12 +162,12 @@ function swingCard(title, sub, t, goodWord) {
 function swings(d) {
   const w = d.swings;
   if (!w || (!w.winning.all.games && !w.losing.all.games)) return null;
-  const pawns = w.threshold_cp / 100;
+  const up = w.winning_cp / 100, down = w.losing_cp / 100;
   const classes = Object.keys(w.winning.by_class).filter((c) => w.winning.by_class[c].games >= 5);
   const split = classes.length > 1 ? el("p", { className: "sub", textContent: "Winning positions by time control: " + classes.map((c) => {
     const t = w.winning.by_class[c]; return `${c} ${t.won} of ${t.games} won`; }).join(", ") + "." }) : null;
   return el("section", {}, el("h2", { textContent: "Converting wins and saving losses" }),
-    el("p", { className: "sub", textContent: `A game counts as winning if the engine rated you at least ${pawns} pawns ahead before ${w.held_moves} of your moves in a row, and as losing if you were that far behind. A game can be both when a lead is thrown away. This is measured from the engine's score, not from how the game ended; in fast games a lost winning position is often a flagged clock, which is counted below.` }),
+    el("p", { className: "sub", textContent: `A game counts as winning if the engine rated you at least ${up} pawns ahead before ${w.held_moves} of your moves in a row, and as losing if you were at least ${down} pawns behind. The losing line is closer on purpose: saving a worse position and converting a better one are different skills. A game can be both when a lead is thrown away. This is measured from the engine's score, not from how the game ended; in fast games a lost winning position is often a flagged clock, which is counted below.` }),
     el("div", { className: "two" },
       swingCard("Winning positions", "were won", w.winning.all, "converted"),
       swingCard("Losing positions", "were saved (won or drawn)", w.losing.all, "saved")),

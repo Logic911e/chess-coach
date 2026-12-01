@@ -116,10 +116,31 @@ def test_a_lead_held_for_three_moves_counts_and_the_result_says_if_it_was_conver
     for text in (_black_game("0-1"), _black_game("1-0", "Cy won on time", "03"), GAMES[0]):
         save_game(pg, text, analyse_game(text, Swingy(), depth=1), engine_depth=1, engine_version="f")
     sw = build_stats(pg, "Ann")["swings"]
-    assert sw["held_moves"] == 3 and sw["threshold_cp"] == 200
+    assert sw["held_moves"] == 3 and sw["winning_cp"] == 200 and sw["losing_cp"] == 140
     assert sw["winning"]["all"] == {"games": 2, "won": 1, "drawn": 0, "lost": 1, "lost_on_time": 1}
     assert sw["winning"]["by_class"]["bullet"]["games"] == 2
     assert len(sw["thrown_away"]) == 1 and sw["losing"]["all"]["games"] == 0
+
+
+class Steady:
+    """Every position is worth `cp` to the side to move."""
+
+    def __init__(self, cp):
+        self.cp = cp
+
+    def analyse(self, board, depth=None, time=None, multipv=1):
+        from chess_coach.engine import Analysis
+        mv = next(iter(board.legal_moves)).uci()
+        return [Analysis(cp=self.cp, mate=None, best_move=mv, pv=[mv], depth=depth)]
+
+
+@pytest.mark.parametrize("cp, winning, losing", [(150, 0, 0), (-150, 0, 1), (210, 1, 0), (-139, 0, 0)])
+def test_losing_starts_at_1_4_pawns_and_winning_at_2(pg, cp, winning, losing):
+    # Saving a worse position and converting a better one are different skills, so the lines differ.
+    text = _black_game("0-1")
+    save_game(pg, text, analyse_game(text, Steady(cp), depth=1), engine_depth=1, engine_version="f")
+    sw = build_stats(pg, "Ann")["swings"]
+    assert (sw["winning"]["all"]["games"], sw["losing"]["all"]["games"]) == (winning, losing)
 
 
 def test_two_moves_are_not_enough_to_call_a_game_winning(pg):

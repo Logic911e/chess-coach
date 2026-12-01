@@ -130,7 +130,7 @@ def findings(stats: dict, habits: dict | None) -> list[dict]:
     if lo and lo["games"] >= 10 and (lo["won"] + lo["drawn"]) < 0.25 * lo["games"]:
         out.append(_finding(
             "saves", 0, lo["lost"] / total, lo["lost"], total, "Few lost positions are saved",
-            [(f"Of {lo['games']} games where you were clearly worse, you won or drew "
+            [(f"Of {lo['games']} games where you were at least 1.4 pawns behind for 3 moves, you won or drew "
              f"{lo['won'] + lo['drawn']}.")], lo["games"]))
 
     phases = [p for p in stats["phases"] if not p["small"] and (p["ratio"] or 0) >= 1.15]
