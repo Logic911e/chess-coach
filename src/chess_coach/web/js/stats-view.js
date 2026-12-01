@@ -77,3 +77,33 @@ export function pickPlayer({ query, stored, players, suggested } = {}) {
 export function storedMe(raw) {
   try { const v = JSON.parse(raw); return typeof v === "string" && v ? v : null; } catch (e) { return null; }
 }
+
+/**
+ * Is accuracy moving? The last `recent` analysed games against all the ones before them.
+ * Needs `minBefore` earlier games, else null. Within `steady` points counts as steady (a judgement, not a measured limit).
+ * The word and the arrow carry the meaning, so colour is never the only signal.
+ */
+export function recentChange(trend, { recent = 10, minBefore = 5, steady = 1 } = {}) {
+  const acc = (trend || []).map((t) => t.accuracy).filter((v) => v != null);
+  if (acc.length < recent + minBefore) return null;
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const now = mean(acc.slice(-recent)), before = mean(acc.slice(0, -recent));
+  const delta = now - before;
+  const word = Math.abs(delta) < steady ? "steady" : delta > 0 ? "up" : "down";
+  const arrow = { up: "▲", down: "▼", steady: "■" }[word];
+  const text = word === "steady"
+    ? `${arrow} steady: last ${recent} games ${now.toFixed(1)}, the ${acc.length - recent} before ${before.toFixed(1)}`
+    : `${arrow} ${word} ${Math.abs(delta).toFixed(1)} points: last ${recent} games ${now.toFixed(1)}, the ${acc.length - recent} before ${before.toFixed(1)}`;
+  return { word, tone: word === "up" ? "good" : word === "down" ? "poor" : "even", delta, now, before, text };
+}
+
+/** What a focus card says about a finding besides its title: kind, how solid it is, how many games it touches. */
+export function focusMeta(f) {
+  const kind = f.tier === 0 ? "Result" : f.tier === 1 ? "Skill" : "Side effect?";
+  const reach = f.of_games ? `${f.games_affected} of ${f.of_games} games` : "";
+  return {
+    kind, reach,
+    status: f.tentative ? "Tentative: few games" : "Solid: enough games",
+    tone: f.tentative ? "few" : "good",
+  };
+}

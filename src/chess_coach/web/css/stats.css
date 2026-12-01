@@ -1,5 +1,5 @@
 /* The stats page. Colours come from the theme tokens (themes.css); the three levels are its own. */
-:root { --lv-good: #3fae6a; --lv-even: #d9a441; --lv-poor: #e0584a; --lv-few: #8a7f70; }
+:root { --lv-good: var(--tone-good); --lv-even: var(--tone-even); --lv-poor: var(--tone-poor); --lv-few: var(--tone-few); }
 * { box-sizing: border-box; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
@@ -83,3 +83,17 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .focus-ev { margin: 8px 0 0; } .focus-act { margin: 10px 0 2px; font-weight: 600; }
 .focus-steps { margin: 0; padding-left: 20px; color: var(--muted); } .focus-steps li { margin: 3px 0; }
 .habits { margin: 0; padding-left: 20px; } .habits li { margin: 6px 0; }
+.tone-good { color: var(--tone-good); } .tone-even { color: var(--tone-even); } .tone-poor { color: var(--tone-poor); } .tone-few { color: var(--tone-few); }
+.tile .delta { font-size: 0.82rem; margin-top: var(--space-2); font-weight: 600; }
+.tile { display: flex; flex-direction: column; gap: var(--space-1); }
+.tile .v { margin-top: 0; }
+.tile .delta { margin-top: var(--space-1); }
+.badges { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-left: auto; }
+.badge { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+.badge.tone-good, .badge.tone-few { border-color: currentColor; }
+.focus { border-left: 4px solid var(--tone-few); padding: var(--space-3) var(--space-4); }
+.focus.status-good { border-left-color: var(--tone-good); }
+.focus-list { gap: var(--space-3); } .focus-ev { margin-top: var(--space-2); } .focus-act { margin-top: var(--space-3); }
+.empty { border: 1px dashed var(--line); border-radius: 10px; padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+.empty p { margin: 0; }
+@media (max-width: 560px) { .badges { margin-left: 0; } }

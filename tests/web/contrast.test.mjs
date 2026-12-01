@@ -125,3 +125,16 @@ test("the dim state fades the bar fill, not the whole bar (label contrast stays)
   assert.ok(/data-dim="true"\]\s*\.eval-fill\s*\{[^}]*opacity/.test(appCss));
   assert.ok(!/#evalBar\[data-dim="true"\]\s*\{[^}]*opacity/.test(appCss));
 });
+
+test("tone colours (good, even, poor, few) are >= 4.5:1 on the panel and the page in every theme, and differ from each other", () => {
+  for (const [name, t] of Object.entries(themes)) {
+    const tones = ["--tone-good", "--tone-even", "--tone-poor", "--tone-few"];
+    for (const k of tones) {
+      assert.ok(t[k], `${name} missing ${k}`);
+      for (const bg of ["--panel", "--bg"]) {
+        assert.ok(ratio(t[k], t[bg]) >= 4.5, `${name} ${k} on ${bg}: ${ratio(t[k], t[bg]).toFixed(2)}`);
+      }
+    }
+    assert.equal(new Set(tones.map((k) => t[k])).size, 4, `${name} tones must differ`);
+  }
+});

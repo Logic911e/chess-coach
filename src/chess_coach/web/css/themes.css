@@ -1,5 +1,6 @@
 /* Theme tokens. One declaration per line, hex colours (parsed by tests/web/contrast.test.mjs).
    --bar-*: evaluation bar shares (White, Black) and the label text colour on each share.
+   --tone-*: good, about average, poor and too-few-to-judge, for text and bars on --panel (>= 4.5:1, checked by tests).
    --badge-*: engine line score badges (light when White is ahead, dark when Black is.) */
 :root[data-theme="walnut"] {
   color-scheme: dark;
@@ -13,6 +14,10 @@
   --on-accent: #241a10;
   --bad: #e0705a;
   --warn: #d98b3a;
+  --tone-good: #6cc48a;
+  --tone-even: #e0b455;
+  --tone-poor: #ec8070;
+  --tone-few: #a39886;
   --board-light: #e4c897;
   --board-dark: #a8744a;
   --highlight: #f0be5a;
@@ -38,6 +43,10 @@
   --on-accent: #0d1a17;
   --bad: #e5776d;
   --warn: #d9a24a;
+  --tone-good: #6fcf97;
+  --tone-even: #dcb35a;
+  --tone-poor: #ef8a80;
+  --tone-few: #93a0ad;
   --board-light: #b7c4b0;
   --board-dark: #6d8570;
   --highlight: #6fbfae;
@@ -62,6 +71,10 @@
   --on-accent: #fff7ee;
   --bad: #a83a28;
   --warn: #8f5a14;
+  --tone-good: #1f6b3d;
+  --tone-even: #7a5200;
+  --tone-poor: #a83a28;
+  --tone-few: #5e5648;
   --board-light: #ecdcbc;
   --board-dark: #b99b76;
   --highlight: #c4783c;
@@ -74,3 +87,5 @@
   --badge-black: #2b2620;
   --badge-on-black: #faf5ea;
 }
+/* Spacing steps shared by every page: tighter inside a group, looser between groups. */
+:root { --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 18px; --space-5: 28px; }

@@ -1,7 +1,7 @@
 // The stats page: draws what /api/stats returns. Text goes in with textContent only.
 import {
   plural, pct, lossText, recordText, levelOf, LEVEL_TEXT, barPercent, resultShares, trendGeometry,
-  pickPlayer, storedMe,
+  pickPlayer, storedMe, recentChange, focusMeta,
 } from "./stats-view.js";
 import { mountAccounts } from "./accounts.js";
 
@@ -23,8 +23,11 @@ async function getJson(url) {
   return r.json();
 }
 
-function tile(k, v, s) { return el("div", { className: "tile" }, el("div", { className: "k", textContent: k }),
-  el("div", { className: "v", textContent: v }), ...(s ? [el("div", { className: "s", textContent: s })] : [])); }
+function tile(k, v, s, change) {
+  return el("div", { className: "tile" }, el("div", { className: "k", textContent: k }),
+    el("div", { className: "v", textContent: v }), ...(s ? [el("div", { className: "s", textContent: s })] : []),
+    ...(change ? [el("div", { className: `delta tone-${change.tone}`, textContent: change.text })] : []));
+}
 
 function summary(d) {
   const o = d.overview;
@@ -36,7 +39,7 @@ function summary(d) {
   return el("section", { className: "tiles", "aria-label": "Summary" },
     tile("Games", String(o.games), `${recordText(o)}${range ? " · " + range : ""}`),
     tile("Moves analysed", o.moves.toLocaleString(), "your own moves only"),
-    tile("Accuracy (estimate)", o.accuracy == null ? "–" : `${o.accuracy}`, "on this app's scale, not Lichess's"),
+    tile("Accuracy (estimate)", o.accuracy == null ? "–" : `${o.accuracy}`, "on this app's scale, not Lichess's", recentChange(d.trend)),
     tile("Mistakes and blunders", o.errors_per_100 == null ? "–" : String(o.errors_per_100), "per 100 of your moves"), time);
 }
 
@@ -173,17 +176,27 @@ function swings(d) {
 
 function focus(d) {
   const p = d.plan;
-  if (!p || !p.plan.length) return null;
-  const items = p.plan.map((f, i) => el("li", { className: "focus" },
-    el("div", { className: "focus-head" }, el("span", { className: "focus-n", textContent: String(i + 1) }),
-      el("strong", { textContent: f.title }),
-      ...(f.tentative ? [el("span", { className: "chip", textContent: "tentative: few games" })] : [])),
-    ...f.evidence.map((t) => el("p", { className: "focus-ev", textContent: t })),
-    el("p", { className: "focus-act", textContent: f.action.title }),
-    el("ul", { className: "focus-steps" }, ...f.action.steps.map((t) => el("li", { textContent: t })))));
-  return el("section", {}, el("h2", { textContent: "What to focus on" }),
-    el("p", { className: "sub", textContent: `${p.notes.ranking} Everything is compared with ${p.notes.compared_with}. The suggestions are general habits chosen by rule, not advice written for one position.` }),
-    el("ol", { className: "focus-list" }, ...items));
+  if (!p) return null;
+  const intro = el("p", { className: "sub", textContent: `${p.notes.ranking} Everything is compared with ${p.notes.compared_with}. The suggestions are general habits chosen by rule, not advice written for one position.` });
+  if (!p.plan.length) {
+    return el("section", {}, el("h2", { textContent: "What to focus on" }), intro,
+      el("div", { className: "empty" }, el("strong", { textContent: "Nothing stands out yet." }),
+        el("p", { className: "muted", textContent: "A focus item needs a clear pattern in enough games. Import or sync more games and this fills in; until then no habit is flagged." })));
+  }
+  const items = p.plan.map((f, i) => {
+    const m = focusMeta(f);
+    return el("li", { className: `focus status-${m.tone}` },
+      el("div", { className: "focus-head" }, el("span", { className: "focus-n", textContent: String(i + 1) }),
+        el("strong", { textContent: f.title }),
+        el("span", { className: "badges" },
+          el("span", { className: "badge", textContent: m.kind }),
+          ...(m.reach ? [el("span", { className: "badge", textContent: m.reach })] : []),
+          el("span", { className: `badge tone-${m.tone}`, textContent: m.status }))),
+      ...f.evidence.map((t) => el("p", { className: "focus-ev", textContent: t })),
+      el("p", { className: "focus-act", textContent: f.action.title }),
+      el("ul", { className: "focus-steps" }, ...f.action.steps.map((t) => el("li", { textContent: t }))));
+  });
+  return el("section", {}, el("h2", { textContent: "What to focus on" }), intro, el("ol", { className: "focus-list" }, ...items));
 }
 
 function howYouPlay(d) {

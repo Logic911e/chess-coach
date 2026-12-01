@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   plural, pct, lossText, recordText, levelOf, barPercent, resultShares, rollingMean, trendGeometry,
-  pickPlayer, storedMe,
+  pickPlayer, storedMe, recentChange, focusMeta,
 } from "../../src/chess_coach/web/js/stats-view.js";
 
 test("plural and the record read naturally", () => {
@@ -78,4 +78,29 @@ test("the remembered name is read safely", () => {
   assert.equal(storedMe("null"), null);
   assert.equal(storedMe("not json"), null);
   assert.equal(storedMe(null), null);
+});
+
+test("recent accuracy against the games before it, with a word and an arrow", () => {
+  const mk = (xs) => xs.map((accuracy, i) => ({ accuracy, result: "win", game_id: i }));
+  assert.equal(recentChange(mk([70, 71, 72])), null);
+  const up = recentChange(mk([...Array(5).fill(70), ...Array(10).fill(75)]));
+  assert.equal(up.word, "up");
+  assert.equal(up.tone, "good");
+  assert.ok(up.text.startsWith("▲ up 5.0 points"), up.text);
+  const down = recentChange(mk([...Array(5).fill(80), ...Array(10).fill(70)]));
+  assert.equal(down.word, "down");
+  assert.ok(down.text.startsWith("▼ down 10.0 points"), down.text);
+  const flat = recentChange(mk([...Array(5).fill(70), ...Array(10).fill(70.5)]));
+  assert.equal(flat.word, "steady");
+  assert.ok(flat.text.startsWith("■ steady"), flat.text);
+  const gaps = recentChange(mk([...Array(5).fill(70), null, ...Array(10).fill(75)]));
+  assert.equal(gaps.word, "up");
+});
+
+test("a focus card names its kind, how many games it touches and how solid it is", () => {
+  const m = focusMeta({ tier: 0, tentative: false, games_affected: 43, of_games: 55 });
+  assert.deepEqual([m.kind, m.reach, m.status, m.tone], ["Result", "43 of 55 games", "Solid: enough games", "good"]);
+  const t = focusMeta({ tier: 2, tentative: true, games_affected: 4, of_games: 9 });
+  assert.deepEqual([t.kind, t.status, t.tone], ["Side effect?", "Tentative: few games", "few"]);
+  assert.equal(focusMeta({ tier: 1, tentative: false, games_affected: 0, of_games: 0 }).reach, "");
 });
