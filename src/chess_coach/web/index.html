@@ -54,6 +54,7 @@ try {
 </header>
 
 <main id="stage">
+  <aside id="gamesPane" class="games-pane" aria-label="Games"><h2>Games</h2><ul id="paneList" class="game-list"></ul></aside>
   <div id="boardCol">
     <div class="board-row">
       <div id="evalBar" role="img" aria-label="Evaluation hidden until you guess" data-white-top="false" data-label-top="false"><div class="eval-fill"></div><span class="eval-label"></span></div>
@@ -101,7 +102,7 @@ try {
 <div id="gamesOverlay" class="overlay" role="dialog" aria-modal="true" aria-label="Games" hidden>
   <div class="overlay-card">
     <div class="overlay-head"><h2>Games</h2><button type="button" id="gamesClose" aria-label="Close games">Close</button></div>
-    <ul id="gameList"></ul>
+    <ul id="gameList" class="game-list"></ul>
   </div>
 </div>
 

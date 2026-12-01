@@ -74,6 +74,27 @@ def test_list_and_get_game(app_and_client):
     assert http.get("/api/games/99999").status_code == 404
 
 
+def test_game_rows_carry_what_the_list_shows(app_and_client, pg):
+    http, _ = app_and_client
+    _save(pg, '[White "Cy"]\n[Black "Di"]\n[Result "1-0"]\n[WhiteElo "1500"]\n[BlackElo "1480"]\n'
+              '[TimeControl "60+0"]\n[Termination "Cy won by resignation"]\n\n1. e4 e5 2. Bc4 Nc6 3. Bxf7+ 1-0')
+    row = max(http.get("/api/games").json(), key=lambda g: g["id"])
+    assert (row["white_elo"], row["black_elo"]) == (1500, 1480)
+    assert (row["time_control"], row["time_class"]) == ("60+0", "bullet")
+    assert row["termination"] == "Cy won by resignation"
+    # the position after the last move (3. Bxf7+), not the one before it
+    assert row["final_fen"].startswith("r1bqkbnr/pppp1Bpp/2n5/4p3/4P3/8/PPPP1PPP/RNBQK1NR b ")
+    first = min(http.get("/api/games").json(), key=lambda g: g["id"])
+    assert first["white_elo"] is None and first["time_class"] == "unknown" and first["termination"] is None
+
+
+def test_final_position_applies_the_last_move():
+    from chess_coach.api import final_fen
+    start = chess.STARTING_FEN
+    assert final_fen(start, "e2e4").split(" ")[0] == "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR"
+    assert final_fen(start, "e2e5") == start  # an impossible move leaves the position as it was
+
+
 def test_explain_generates_then_caches(app_and_client):
     http, client = app_and_client
     gid = http.get("/api/games").json()[0]["id"]

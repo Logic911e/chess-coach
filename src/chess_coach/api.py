@@ -33,7 +33,7 @@ from chess_coach.guess import score_guess
 from chess_coach.habits import build_habits
 from chess_coach.llm import LLMError, OllamaClient
 from chess_coach.plan import build_plan
-from chess_coach.stats import build_stats
+from chess_coach.stats import build_stats, time_class
 from chess_coach.store import save_explanation
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -138,6 +138,17 @@ def suggest_player(counts: dict[str, int], total_games: int) -> str | None:
     return None
 
 
+def final_fen(fen_before: str, uci: str) -> str:
+    """The position after the last move of a game, from the stored position before it. A move that
+    does not fit leaves the position as it was, so a bad row cannot break the whole list."""
+    board = chess.Board(fen_before)
+    try:
+        board.push_uci(uci)
+    except ValueError:
+        pass
+    return board.fen()
+
+
 def create_app(
     connect: Callable[[], psycopg.Connection] = db.connect,
     client_factory: Callable[[], object] = OllamaClient,
@@ -163,12 +174,16 @@ def create_app(
     def list_games() -> list[dict]:
         with connect() as conn:
             rows = conn.execute(
-                """
+                r"""
                 SELECT g.id, g.white, g.black, g.result, g.opening, g.played_on::text,
                        count(m.id) AS moves,
                        count(f.move_id) AS key_moments,
                        count(*) FILTER (WHERE e.classification IN ('mistake', 'blunder'))
-                           AS errors
+                           AS errors,
+                       substring(g.pgn from '\[WhiteElo "(\d+)"\]')::int,
+                       substring(g.pgn from '\[BlackElo "(\d+)"\]')::int,
+                       substring(g.pgn from '\[TimeControl "([^"]*)"\]'),
+                       substring(g.pgn from '\[Termination "([^"]*)"\]')
                 FROM games g
                 LEFT JOIN moves m       ON m.game_id = g.id
                 LEFT JOIN evaluations e ON e.move_id = m.id
@@ -177,9 +192,19 @@ def create_app(
                 ORDER BY g.played_on DESC NULLS LAST, g.id DESC
                 """
             ).fetchall()
+            last = {r[0]: (r[1], r[2]) for r in conn.execute(
+                "SELECT DISTINCT ON (game_id) game_id, fen_before, uci FROM moves "
+                "ORDER BY game_id, ply DESC").fetchall()}
         keys = ("id", "white", "black", "result", "opening", "played_on",
-                "moves", "key_moments", "errors")
-        return [dict(zip(keys, r, strict=True)) for r in rows]
+                "moves", "key_moments", "errors", "white_elo", "black_elo", "time_control",
+                "termination")
+        out = []
+        for r in rows:
+            g = dict(zip(keys, r, strict=True))
+            g["time_class"] = time_class(g["time_control"])
+            g["final_fen"] = final_fen(*last[g["id"]]) if g["id"] in last else None
+            out.append(g)
+        return out
 
     @app.get("/api/players")
     def list_players() -> dict:

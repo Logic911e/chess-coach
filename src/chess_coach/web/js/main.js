@@ -11,6 +11,7 @@ import { explainBlocks, fieldsNote } from "./explain-view.js";
 import { canGuess, createGuessFlow, guessView, mayWriteExplain, moveA11yName, isHidden, stripBarHeight } from "./guess.js";
 import { createChat, HONESTY_NOTE, FLAG_WARNING } from "./chat.js";
 import { resolveMe, settleWithin } from "./me.js";
+import { createPreview, fillGames, markSelected } from "./games-list.js";
 import { scoreFromStored, createAnalysis, gameOverScore } from "./analysis.js";
 import { barView, renderBar, renderTabs, effectiveTab, renderLines, linesState, shouldRequest, barDim, bannerView, renderBanner, tabView, exploreAnnouncement, linesView, hiddenPositionKeys, isHiddenTarget, selectableLine, shouldExitExplore, focusTarget, linePlyCounts } from "./analysis-ui.js";
 
@@ -491,7 +492,7 @@ async function selectGame(id) {
   state.idx = startIndex(state.game.moves);
   state.slides = [];
   chat.sync();
-  document.querySelectorAll("#gameList button").forEach((b) => b.classList.toggle("sel", Number(b.dataset.id) === id));
+  markSelected(id);
   if (!state.game.moves.length) { showEmpty(); return; }
   render();
 }
@@ -520,7 +521,7 @@ function setModal(id, open, first, opener) {
   }
 }
 const setGames = (open) => setModal("gamesOverlay", open,
-  () => $("gameList").querySelector("button.sel, button") || $("gamesClose"), $("gamesBtn"));
+  () => $("gameList").querySelector(".game-row.sel, .game-row") || $("gamesClose"), $("gamesBtn"));
 const setHelp = (open) => setModal("helpOverlay", open, () => $("helpClose"), $("helpBtn"));
 const setMe = (open) => setModal("meOverlay", open, () => $("meList").querySelector("button") || $("meClose"), $("helpBtn"));
 // The drawer is reachable only when it is open and no modal is on top of it.
@@ -586,7 +587,16 @@ function announce(text) {
 }
 
 // ---------- who "me" is ----------
+const preview = createPreview();
+// Both lists (the left pane and the overlay used in narrow windows) show the same cards, written from "me"'s side.
+function renderGames() {
+  if (!state.games.length) return;
+  const opts = { onPick: (id) => { setGames(false); selectGame(id); }, preview };
+  for (const ul of [$("paneList"), $("gameList")]) fillGames(ul, state.games, state.me, opts);
+  if (state.game) markSelected(state.game.id);
+}
 function showMe() {
+  renderGames();
   const cur = state.me;
   $("meCurrent").textContent = cur ? `Playing as ${cur}.` : "";
   $("changeMe").hidden = !state.players.length;
@@ -659,15 +669,7 @@ async function init() {
   const meReady = loadMe();  // never rejects
   try { state.games = await getGames(); }
   catch (e) { $("gameTitle").textContent = "Cannot reach the database: " + e.message; return; }
-  const list = $("gameList");
-  for (const g of state.games) {
-    const b = el("button", { type: "button", textContent: `${g.white} vs ${g.black}` });
-    b.dataset.id = g.id;
-    b.append(el("div", { className: "meta",
-      textContent: `${g.result} · ${g.played_on || "?"} · ${g.errors} ${g.errors === 1 ? "error" : "errors"}, ${g.key_moments} key` }));
-    b.onclick = () => { setGames(false); selectGame(g.id); };
-    list.append(el("li", {}, b));
-  }
+  renderGames();
   // The first game must not render before "me" is known (a key moment would show unhidden and ask the engine);
   // a slow or failed players request must not block the page for long: it then stays in hidden-off behaviour.
   await settleWithin(meReady, 3000);

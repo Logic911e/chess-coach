@@ -9,7 +9,9 @@
   --vh: 100vh;
   /* the evaluation bar and its gap come out of the width budget, never out of the height-driven size */
   --barspace: 36px;
-  --boardw: max(160px, min(calc(var(--vh) - var(--topbar-h) - 82px), calc(100vw - var(--cardw) - 64px - var(--barspace))));
+  /* the games pane on the left (its width plus the gap) is only there in wide windows, see the media query below */
+  --panew: 0px;
+  --boardw: max(160px, min(calc(var(--vh) - var(--topbar-h) - 82px), calc(100vw - var(--cardw) - 64px - var(--barspace) - var(--panew))));
 }
 :root[data-analysis="off"] { --barspace: 0px; }
 * { box-sizing: border-box; }
@@ -23,7 +25,7 @@ body {
 }
 .bg-pieces {
   /* free space either side of the board + side card; pieces live only in it, and shrink or vanish as it closes up */
-  --gut: max(0px, calc((100vw - var(--boardw) - var(--barspace) - var(--cardw) - 24px) / 2 - 20px));
+  --gut: max(0px, calc((100vw - var(--boardw) - var(--barspace) - var(--cardw) - var(--panew) - 24px) / 2 - 20px));
   position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
 }
 .bg-pieces span {
@@ -188,11 +190,6 @@ button:disabled { opacity: .45; cursor: default; }
 .overlay-card { width: min(520px, 92vw); max-height: calc(100vh - 110px); max-height: calc(100dvh - 110px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 14px; }
 .overlay-head { display: flex; align-items: center; justify-content: space-between; }
 h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 8px; }
-#gameList { list-style: none; margin: 0; padding: 0; }
-#gameList button { width: 100%; text-align: left; background: none; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); padding: 9px 6px; }
-#gameList button:focus-visible, .pick-list button:focus-visible { outline-offset: -3px; }
-#gameList button:hover, #gameList button.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-#gameList .meta { color: var(--muted); font-size: 12px; }
 .drawer {
   position: fixed; right: 14px; bottom: 14px; z-index: 15; width: min(380px, calc(100vw - 28px)); max-height: 60vh; max-height: 60dvh;
   display: flex; flex-direction: column; gap: 6px; padding: 4px 14px 12px;
@@ -265,3 +262,32 @@ kbd { font: 12px ui-monospace, Menlo, monospace; padding: 1px 7px; border: 1px s
   body { overflow: auto; height: auto; min-height: 100vh; min-height: 100dvh; }
   #stage { flex: none; }
 }
+
+/* games list: a pane on the left in wide windows, the Games overlay in narrow ones */
+.games-pane { display: none; }
+@media (min-width: 1280px) {
+  :root { --panew: 312px; }
+  .games-pane { display: block; flex: none; width: 288px; height: calc(var(--vh) - var(--topbar-h) - 32px); overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  #gamesBtn { display: none; }
+}
+.games-pane h2 { margin: 0; padding: 10px 14px 6px; font-size: 14px; font-weight: 600; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.game-list { list-style: none; margin: 0; padding: 0; }
+.game-row { display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; align-items: start; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 12px; color: var(--ink); font: inherit; cursor: pointer; }
+.game-row:hover, .game-row.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.game-row.sel { box-shadow: inset 3px 0 0 var(--accent); }
+.game-row:focus-visible { outline-offset: -3px; }
+.g-result { font-weight: 700; font-size: 13px; padding-top: 1px; }
+.g-result.outcome-win { color: var(--tone-good); } .g-result.outcome-loss { color: var(--tone-poor); }
+.g-result.outcome-draw { color: var(--tone-few); } .g-result.outcome-none { color: var(--muted); font-weight: 500; }
+.g-main { min-width: 0; font-size: 13.5px; }
+.g-player { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.g-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-elo { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.g-side { flex: none; width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--muted); }
+.g-side.white { background: var(--bar-white); } .g-side.black { background: var(--bar-black); }
+.g-facts { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.g-player + .g-facts { margin-top: 4px; }
+.game-preview { position: fixed; z-index: 30; width: 224px; height: 224px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 40px rgba(0, 0, 0, .45); pointer-events: none; }
+.game-preview[hidden] { display: none; }
+.game-preview-board { width: 100%; height: 100%; position: relative; }
+.game-preview .sq i, .game-preview .arrows { display: none; }
